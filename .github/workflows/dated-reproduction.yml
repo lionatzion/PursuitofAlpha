@@ -6,7 +6,11 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
@@ -15,15 +19,17 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
-          python-version: '3.12'
+          python-version: '3.12.13'
       - run: python -m pip install -q -r requirements-dev.txt
       - name: Fetch the original window on the runner and compare both reports
         run: |
           git rev-parse HEAD
+          uname -sm
           python -V
           python -m pip freeze
           python -m pipelines.full_pipeline --end 2026-12-30
-          sha256sum data/snapshots/*.csv metrics/*.csv reports/2026-12-30/*.csv
-          echo 'd4b7fa5efcad469b0e228f39e35120fa0c61eabc78fef2d5221df54bcf281d09  data/snapshots/AAPL-1h-2026-12-30-d4b7fa5efcad469b0e228f39e35120fa0c61eabc78fef2d5221df54bcf281d09.csv' | sha256sum -c -
+          cat metrics/holdout.csv metrics/walk_forward.csv
+          shasum -a 256 data/snapshots/*.csv metrics/*.csv reports/2026-12-30/*.csv
+          echo 'd4b7fa5efcad469b0e228f39e35120fa0c61eabc78fef2d5221df54bcf281d09  data/snapshots/AAPL-1h-2026-12-30-d4b7fa5efcad469b0e228f39e35120fa0c61eabc78fef2d5221df54bcf281d09.csv' | shasum -a 256 -c -
           cmp metrics/holdout.csv reports/2026-12-30/holdout.csv
           cmp metrics/walk_forward.csv reports/2026-12-30/walk_forward.csv
