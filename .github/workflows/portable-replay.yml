@@ -1,0 +1,44 @@
+name: Independent portable AAPL replay
+on:
+  push:
+    branches: [verify/portable-20261231]
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 881a6918c98322b1e3fd9be09dd33bf43cdccc30
+          persist-credentials: false
+      - name: Set up CPython 3.12.13
+        run: |
+          python3 -m venv "$RUNNER_TEMP/bootstrap"
+          "$RUNNER_TEMP/bootstrap/bin/python" -m pip install -q uv
+          "$RUNNER_TEMP/bootstrap/bin/uv" venv --python 3.12.13 --seed "$RUNNER_TEMP/study"
+          echo "$RUNNER_TEMP/study/bin" >> "$GITHUB_PATH"
+      - run: python -m pip install -q -r requirements-dev.txt
+      - name: Download the original window independently and check the seven reports
+        run: |
+          git rev-parse HEAD
+          uname -sm
+          python -V
+          python -m pipelines.full_pipeline --end 2026-12-30
+          echo 'd4b7fa5efcad469b0e228f39e35120fa0c61eabc78fef2d5221df54bcf281d09  data/snapshots/AAPL-1h-2026-12-30-d4b7fa5efcad469b0e228f39e35120fa0c61eabc78fef2d5221df54bcf281d09.csv' | shasum -a 256 -c -
+          python -m pipelines.sensitivity
+          shasum -a 256 metrics/{holdout,walk_forward,results}.csv metrics/sensitivity/*.csv
+          shasum -a 256 -c <<'HASHES'
+          0963aa212c8b7f74cfa4cc0247bae889dead98b7cfac7b11e3435606b284df15  metrics/holdout.csv
+          d760117ef231a3d1f84ea92ba9a8f66f72b7437b338bf3a3a8dd5faa7444e3ee  metrics/walk_forward.csv
+          83afd72746eecc79a3e7c30bd49dac338e220a1275aecfd3a8ab928425235dde  metrics/results.csv
+          2903a17bdc69556a37d3b8d1cc4b3df229fc9a3bb967699a4baea401eff1b451  metrics/sensitivity/aggregates.csv
+          59b2b7b96ad98427df17d8c9eb151ecb19984ef63ab97f37ff1cb7ba411b1dc0  metrics/sensitivity/costs.csv
+          5c8791845a8cc1d659e7356e04724e0768cb8a642ba92b29cc587fe751ecc304  metrics/sensitivity/starts.csv
+          a224399670ba2cdd8660a602ff77379817f2dd6f34422f8cedfeb7c8dc361dcb  metrics/sensitivity/intervals.csv
+          HASHES
